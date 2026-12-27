@@ -159,3 +159,23 @@ psql "$DATABASE_URL" -f db/schema.sql
 | `Error: DATABASE_URL is not configured` | Missing reference from web → Postgres service |
 | `relation "weeks" does not exist` on first request | Bootstrap failed — the Postgres user needs rights to `CREATE EXTENSION pgcrypto`. Railway Postgres has this by default; if you're self-hosting, run `db/schema.sql` manually as superuser |
 | Login redirects in a loop | `SESSION_SECRET` changed between the request and the cookie, or cookies are blocked. Clear cookies and try again |
+
+---
+
+## MCP endpoint for Claude
+
+The app serves a read-only MCP server at `https://<your-domain>/mcp`
+(Streamable HTTP, stateless). It offers two tools, `open_gerechten` and
+`baby_voortgang`, and only ever runs `SELECT` queries inside a read-only
+transaction.
+
+1. Generate a long random key, for example with `openssl rand -hex 32`.
+2. On the web service: **Variables → + New Variable**, name
+   `MCP_API_KEY`, value the key. Railway redeploys.
+3. In Claude: **Customize → Connectors → Add custom connector**, URL
+   `https://<your-domain>/mcp`, and add the request header
+   `Authorization` with value `Bearer <key>`.
+
+Without `MCP_API_KEY` (or with a key shorter than 32 characters) the
+endpoint answers `401` to everything. The key is never logged. To
+revoke access, change or remove the variable.
