@@ -165,8 +165,8 @@ psql "$DATABASE_URL" -f db/schema.sql
 ## MCP endpoint for Claude
 
 The app serves a read-only MCP server at `https://<your-domain>/mcp`
-(Streamable HTTP, stateless). It offers two tools, `open_gerechten` and
-`baby_voortgang`, and only ever runs `SELECT` queries inside a read-only
+(Streamable HTTP, stateless). It offers three tools, `open_gerechten`,
+`open_boodschappen` and `baby_voortgang`, and only ever runs `SELECT` queries inside a read-only
 transaction.
 
 1. Generate a long random key, for example with `openssl rand -hex 32`.

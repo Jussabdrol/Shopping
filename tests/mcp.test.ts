@@ -71,11 +71,17 @@ async function seed() {
       ('00000000-0000-0000-0000-000000000002', 2),
       ('00000000-0000-0000-0000-000000000003', 3);
 
-    -- Week 1: one dish, done. Its other days are empty and unticked.
+    -- Week 1: one dish, and all seven days ticked off, so the week is over.
     insert into ingredients (week_id, day_key, name, category, created_at) values
       ('00000000-0000-0000-0000-000000000001', 'Maandag', 'Soep', 'dry', '2026-12-01T10:00:00Z');
     insert into checked_days (week_id, day_key) values
-      ('00000000-0000-0000-0000-000000000001', 'Maandag');
+      ('00000000-0000-0000-0000-000000000001', 'Maandag'),
+      ('00000000-0000-0000-0000-000000000001', 'Dinsdag'),
+      ('00000000-0000-0000-0000-000000000001', 'Woensdag'),
+      ('00000000-0000-0000-0000-000000000001', 'Donderdag'),
+      ('00000000-0000-0000-0000-000000000001', 'Vrijdag'),
+      ('00000000-0000-0000-0000-000000000001', 'Zaterdag'),
+      ('00000000-0000-0000-0000-000000000001', 'Zondag');
 
     -- Week 2: four dishes, two done. "general" is household stuff, not a dish.
     insert into ingredients (week_id, day_key, name, category, created_at) values
@@ -86,7 +92,16 @@ async function seed() {
       ('00000000-0000-0000-0000-000000000002', 'Donderdag', 'Rijst',       'dry',        '2026-12-20T10:04:00Z'),
       ('00000000-0000-0000-0000-000000000002', 'Donderdag', 'Broccoli',    'vegetables', '2026-12-20T10:05:00Z'),
       ('00000000-0000-0000-0000-000000000002', 'Zaterdag',  'Pizza',       'freezer',    '2026-12-20T10:06:00Z'),
-      ('00000000-0000-0000-0000-000000000002', 'general',   'Wc-papier',   'cleaning',   '2026-12-20T10:07:00Z');
+      ('00000000-0000-0000-0000-000000000002', 'general',   'Wc-papier',   'cleaning',   '2026-12-20T10:07:00Z'),
+      -- Same name and department as Monday's Pasta: one line on the shopping list.
+      ('00000000-0000-0000-0000-000000000002', 'general',   'pasta',       'dry',        '2026-12-20T10:08:00Z'),
+      -- Same name, other department: its own line.
+      ('00000000-0000-0000-0000-000000000002', 'general',   'Kip',         'freezer',    '2026-12-20T10:09:00Z');
+    -- Ticked off in the shopping list: Monday's Pasta and Gehakt.
+    insert into checked_items (ingredient_id)
+      select id from ingredients
+       where week_id = '00000000-0000-0000-0000-000000000002'
+         and day_key = 'Maandag';
     insert into checked_days (week_id, day_key) values
       ('00000000-0000-0000-0000-000000000002', 'Maandag'),
       ('00000000-0000-0000-0000-000000000002', 'Dinsdag');
@@ -94,6 +109,8 @@ async function seed() {
     -- Week 3: planned ahead, nothing done yet.
     insert into ingredients (week_id, day_key, name, category, created_at) values
       ('00000000-0000-0000-0000-000000000003', 'Maandag', 'Curry', 'dry', '2026-12-26T10:00:00Z');
+    insert into checked_items (ingredient_id)
+      select id from ingredients where week_id = '00000000-0000-0000-0000-000000000003';
 
     insert into baby_categories (id, label, position) values
       ('10000000-0000-0000-0000-000000000001', 'Kamer',   1),
@@ -221,7 +238,7 @@ describe("toegang", () => {
 });
 
 describe("tools", () => {
-  it("biedt precies twee tools aan, beide alleen-lezen en in het Nederlands", async () => {
+  it("biedt precies drie tools aan, alle alleen-lezen en in het Nederlands", async () => {
     const response = await rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }, auth);
     expect(response.status).toBe(200);
     const { result } = await response.json();
@@ -230,7 +247,11 @@ describe("tools", () => {
       description: string;
       annotations: { readOnlyHint: boolean; destructiveHint: boolean };
     }[];
-    expect(tools.map((t) => t.name).sort()).toEqual(["baby_voortgang", "open_gerechten"]);
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      "baby_voortgang",
+      "open_boodschappen",
+      "open_gerechten",
+    ]);
     for (const tool of tools) {
       expect(tool.annotations.readOnlyHint).toBe(true);
       expect(tool.annotations.destructiveHint).toBe(false);
@@ -238,7 +259,7 @@ describe("tools", () => {
     }
   });
 
-  it("open_gerechten: de open gerechten van de eerste week met iets te eten", async () => {
+  it("open_gerechten: de open gerechten van de eerste week die nog niet helemaal is afgevinkt", async () => {
     const { text, data } = await callTool("open_gerechten");
     expect(data).toEqual({
       week: 2,
@@ -253,6 +274,58 @@ describe("tools", () => {
     // Compact JSON: no line breaks or indentation.
     expect(text).toBe(JSON.stringify(data));
     expect(text).not.toContain("Wc-papier");
+  });
+
+  it("open_boodschappen: wat er in dezelfde week nog niet is afgestreept", async () => {
+    const { text, data } = await callTool("open_boodschappen");
+    expect(data).toEqual({
+      week: 2,
+      totaal: 9,
+      afgevinkt: 2,
+      open: 7,
+      open_boodschappen: [
+        { naam: "Broccoli", afdeling: "Groenten", aantal: 1 },
+        { naam: "Zalm", afdeling: "Vlees", aantal: 1 },
+        { naam: "Kip", afdeling: "Vlees", aantal: 1 },
+        { naam: "Rijst", afdeling: "Droge voeding", aantal: 1 },
+        { naam: "Pizza", afdeling: "Vriezer", aantal: 1 },
+        { naam: "Kip", afdeling: "Vriezer", aantal: 1 },
+        { naam: "Wc-papier", afdeling: "Schoonmaak & overig", aantal: 1 },
+      ],
+    });
+    expect(text).toBe(JSON.stringify(data));
+    // Ticked off (Pasta counts twice, as one line), and other weeks.
+    expect(text).not.toMatch(/pasta|Gehakt|Soep|Curry/i);
+  });
+
+  it("de huidige week is de eerste week waarin nog niet alle dagen zijn afgevinkt", async () => {
+    // Untick an empty day of week 1: it is the current week again, even
+    // though its only dish is done and week 2 still has dishes to eat.
+    const zondag = `week_id = '00000000-0000-0000-0000-000000000001' and day_key = 'Zondag'`;
+    await db.exec(`delete from checked_days where ${zondag}`);
+    try {
+      expect((await callTool("open_gerechten")).data).toEqual({
+        week: 1,
+        gepland: 1,
+        gedaan: 1,
+        open: 0,
+        open_gerechten: [],
+      });
+      expect((await callTool("open_boodschappen")).data).toEqual({
+        week: 1,
+        totaal: 1,
+        afgevinkt: 0,
+        open: 1,
+        open_boodschappen: [{ naam: "Soep", afdeling: "Droge voeding", aantal: 1 }],
+      });
+    } finally {
+      await db.exec(
+        `insert into checked_days (week_id, day_key)
+         values ('00000000-0000-0000-0000-000000000001', 'Zondag')`
+      );
+    }
+    expect((await callTool("open_gerechten")).data.week).toBe(2);
+    expect((await callTool("open_boodschappen")).data.week).toBe(2);
   });
 
   it("baby_voortgang: totaal, per categorie en de laatste 7 dagen in Amsterdamse tijd", async () => {
@@ -294,6 +367,7 @@ describe("tools", () => {
     const before = await count();
 
     await callTool("open_gerechten");
+    await callTool("open_boodschappen");
     await callTool("baby_voortgang");
 
     expect(statements.length).toBeGreaterThan(0);

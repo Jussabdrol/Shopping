@@ -1,4 +1,4 @@
-import { DAYS } from "@/lib/constants";
+import { CATEGORIES, DAYS, DAY_KEYS } from "@/lib/constants";
 import { todayInAmsterdam } from "@/lib/baby/dates";
 import type { Queryable } from "./readOnlyDb";
 
@@ -23,12 +23,22 @@ export type OpenGerechten = {
  *  - `ingredients`  what is planned, per week and per day (`day_key` is
  *                   "Maandag" … "Zondag", or "general" for household items)
  *  - `checked_days` a day whose dish has been ticked off (cooked/eaten)
- *  - `checked_items` groceries ticked off in the shopping list (not used here)
+ *  - `checked_items` groceries ticked off in the shopping list (see
+ *                   open_boodschappen below)
  *
  * The app has no separate dish name: a dish is a weekday with ingredients,
  * shown in the app as those ingredients separated by commas.
  */
-export async function openGerechten(db: Queryable): Promise<OpenGerechten> {
+type Menu = {
+  /** The week the tools report on, or undefined without any week. */
+  current: { id: string; num: number } | undefined;
+  /** Per weekday of the current week: the names planned for it. */
+  perDay: Map<string, string[]>;
+  /** The weekdays of the current week that have a dish not yet ticked off. */
+  open: string[];
+};
+
+async function loadMenu(db: Queryable): Promise<Menu> {
   const [weeksResult, ingredientsResult, checkedDaysResult] = [
     await db.query(`select id, week_num from weeks order by week_num asc`),
     await db.query(
@@ -62,21 +72,28 @@ export async function openGerechten(db: Queryable): Promise<OpenGerechten> {
   const openDays = (weekId: string) =>
     DAYS.filter((day) => planned.get(weekId)?.has(day) && !isChecked(weekId, day));
 
-  // The current week is the first one that still has a dish to eat. Without
-  // any open dish, fall back to the week the app itself opens on: the first
-  // week with an unticked day, else the last week.
+  // The current week is the first one in which not all seven days are ticked
+  // off, the same week the app itself opens on. When every week is fully
+  // ticked, it is the last week.
   const current =
-    weeks.find((w) => openDays(w.id).length > 0) ??
     weeks.find((w) => DAYS.some((day) => !isChecked(w.id, day))) ??
     weeks[weeks.length - 1];
+
+  return {
+    current,
+    perDay: (current && planned.get(current.id)) ?? new Map<string, string[]>(),
+    open: current ? openDays(current.id) : [],
+  };
+}
+
+export async function openGerechten(db: Queryable): Promise<OpenGerechten> {
+  const { current, perDay, open } = await loadMenu(db);
 
   if (!current) {
     return { week: null, gepland: 0, gedaan: 0, open: 0, open_gerechten: [] };
   }
 
-  const perDay = planned.get(current.id) ?? new Map<string, string[]>();
   const plannedDays = DAYS.filter((day) => perDay.has(day));
-  const open = openDays(current.id);
 
   return {
     week: current.num,
@@ -87,6 +104,82 @@ export async function openGerechten(db: Queryable): Promise<OpenGerechten> {
       const names = perDay.get(day) ?? [];
       return { dag: day, naam: names.join(", "), aantal_ingredienten: names.length };
     }),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* open_boodschappen                                                   */
+/* ------------------------------------------------------------------ */
+
+export type OpenBoodschappen = {
+  /** Same week as open_gerechten reports on, or null without weeks. */
+  week: number | null;
+  totaal: number;
+  afgevinkt: number;
+  open: number;
+  open_boodschappen: { naam: string; afdeling: string; aantal: number }[];
+};
+
+/**
+ * The shopping list as the app's Boodschappen tab shows it: every
+ * ingredient of the week (the weekdays, then "general"), where the same
+ * name in the same department is one line that counts how often it occurs.
+ * A line is ticked off when its first ingredient is in `checked_items`.
+ * Lines come back in the app's order: per department, then as added.
+ */
+export async function openBoodschappen(db: Queryable): Promise<OpenBoodschappen> {
+  const { current } = await loadMenu(db);
+
+  if (!current) {
+    return { week: null, totaal: 0, afgevinkt: 0, open: 0, open_boodschappen: [] };
+  }
+
+  const result = await db.query(
+    `select i.day_key,
+            i.name,
+            i.category,
+            (c.ingredient_id is not null) as afgevinkt
+       from ingredients i
+       left join checked_items c on c.ingredient_id = i.id
+      where i.week_id = $1
+      order by i.created_at asc, i.id asc`,
+    [current.id]
+  );
+
+  type Line = { naam: string; category: string; aantal: number; afgevinkt: boolean };
+  const lines = new Map<string, Line>();
+  for (const dayKey of DAY_KEYS) {
+    for (const row of result.rows) {
+      if (String(row.day_key) !== dayKey) continue;
+      const category = String(row.category);
+      const key = `${String(row.name).toLowerCase()}|${category}`;
+      const line = lines.get(key);
+      if (line) {
+        line.aantal += 1;
+      } else {
+        lines.set(key, {
+          naam: String(row.name),
+          category,
+          aantal: 1,
+          afgevinkt: row.afgevinkt === true,
+        });
+      }
+    }
+  }
+
+  const perAfdeling = CATEGORIES.flatMap((cat) =>
+    [...lines.values()]
+      .filter((line) => line.category === cat.id)
+      .map((line) => ({ ...line, afdeling: cat.label }))
+  );
+  const open = perAfdeling.filter((line) => !line.afgevinkt);
+
+  return {
+    week: current.num,
+    totaal: perAfdeling.length,
+    afgevinkt: perAfdeling.length - open.length,
+    open: open.length,
+    open_boodschappen: open.map(({ naam, afdeling, aantal }) => ({ naam, afdeling, aantal })),
   };
 }
 

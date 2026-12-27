@@ -50,7 +50,7 @@ data is uploaded once and then cleared.
 - **Multi-week**: `‹` / `›` to navigate, `+` to create a new week
 - **Modules**: a bottom bar switches between *Boodschappen* (`/`) and *Baby* (`/baby`)
 - **Baby module**: an editable check-off list per category (add, edit, move, delete points; manage categories; optional date and note per point). It has its own tables (`baby_settings`, `baby_categories`, `baby_items`) and needs the database. A starting list can be imported once through the `BABY_SEED_JSON` variable, so personal content stays out of this repository
-- **MCP endpoint**: `/mcp` is a read-only remote MCP server (Streamable HTTP, stateless) for a Claude custom connector, with the tools `open_gerechten` and `baby_voortgang`. It skips the password login and instead requires `Authorization: Bearer <MCP_API_KEY>` or `x-api-key: <MCP_API_KEY>`; see [`DEPLOYMENT.md`](./DEPLOYMENT.md#mcp-endpoint-for-claude)
+- **MCP endpoint**: `/mcp` is a read-only remote MCP server (Streamable HTTP, stateless) for a Claude custom connector, with the tools `open_gerechten`, `open_boodschappen` and `baby_voortgang`. It skips the password login and instead requires `Authorization: Bearer <MCP_API_KEY>` or `x-api-key: <MCP_API_KEY>`; see [`DEPLOYMENT.md`](./DEPLOYMENT.md#mcp-endpoint-for-claude)
 - **Offline-friendly**: works without any backend config via localStorage, with one-shot migration into Postgres on first login
 
 ---
