@@ -15,6 +15,7 @@ import { GroceryTab } from "./GroceryTab";
 import { WeekSelector } from "./WeekSelector";
 import { BrandMark, Icon } from "./Icon";
 import { InstallHelp } from "./InstallHelp";
+import { ModuleNav } from "./ModuleNav";
 
 type Tab = "menu" | "grocery";
 
@@ -67,7 +68,7 @@ export function AppView({
   const uncheckedCount = allIngredients.filter((i) => !checked[i.id]).length;
 
   return (
-    <div className="app">
+    <div className="app has-module-nav">
       <header className="app-header">
         <div className="brand-row">
           <BrandMark />
@@ -146,6 +147,7 @@ export function AppView({
       <footer className="app-footer">
         <InstallHelp />
       </footer>
+      <ModuleNav active="boodschappen" />
     </div>
   );
 }

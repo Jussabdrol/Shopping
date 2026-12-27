@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { Pool, type PoolConfig } from "pg";
+import { Pool, type PoolClient, type PoolConfig } from "pg";
+import { seedBabyFromEnv } from "./data/babySeed";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -50,6 +51,12 @@ export async function ensureSchema(): Promise<void> {
         console.error("Failed to apply database schema:", err);
         throw err;
       }
+      try {
+        await seedBabyFromEnv(pool);
+      } catch (err) {
+        // A broken seed must never take the rest of the app down.
+        console.error("Failed to seed the baby module:", err);
+      }
     })();
   }
   return global.__pgSchemaReady;
@@ -63,4 +70,24 @@ export async function query<T extends Record<string, unknown> = Record<string, u
   if (!pool) throw new Error("DATABASE_URL is not configured");
   await ensureSchema();
   return pool.query<T>(text, params);
+}
+
+export async function withTransaction<T>(
+  fn: (client: PoolClient) => Promise<T>
+): Promise<T> {
+  const pool = getPool();
+  if (!pool) throw new Error("DATABASE_URL is not configured");
+  await ensureSchema();
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const result = await fn(client);
+    await client.query("commit");
+    return result;
+  } catch (err) {
+    await client.query("rollback").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }

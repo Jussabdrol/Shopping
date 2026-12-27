@@ -8,7 +8,13 @@ type IconName =
   | "chevron"
   | "check"
   | "close"
-  | "phone";
+  | "phone"
+  | "stroller"
+  | "pencil"
+  | "arrowUp"
+  | "arrowDown"
+  | "trash"
+  | "sliders";
 
 const paths: Record<IconName, React.ReactNode> = {
   bag: (
@@ -39,6 +45,26 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="M10 18h4" />
     </>
   ),
+  stroller: (
+    <>
+      <path d="M3 10h14a7 7 0 0 1-14 0Z" />
+      <path d="M10 10V3a7 7 0 0 1 7 7h2.4L21 5" />
+      <circle cx="6.5" cy="20" r="1.6" />
+      <circle cx="13.5" cy="20" r="1.6" />
+    </>
+  ),
+  pencil: <path d="m15.5 4.5 4 4L8 20l-4.5.5L4 16 15.5 4.5Z" />,
+  arrowUp: <path d="M12 19V5m-6 6 6-6 6 6" />,
+  arrowDown: <path d="M12 5v14m-6-6 6 6 6-6" />,
+  trash: <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" />,
+  sliders: (
+    <>
+      <path d="M3 6h10m5 0h3M3 12h3m5 0h10M3 18h8m5 0h5" />
+      <circle cx="15.5" cy="6" r="2.2" />
+      <circle cx="8.5" cy="12" r="2.2" />
+      <circle cx="13.5" cy="18" r="2.2" />
+    </>
+  ),
 };
 
 export function Icon({
@@ -63,10 +89,10 @@ export function Icon({
   );
 }
 
-export function BrandMark() {
+export function BrandMark({ icon = "bag" }: { icon?: "bag" | "stroller" }) {
   return (
     <span className="brand-mark">
-      <Icon name="bag" width="28" height="28" />
+      <Icon name={icon} width="28" height="28" />
     </span>
   );
 }

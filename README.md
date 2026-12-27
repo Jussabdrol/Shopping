@@ -47,6 +47,8 @@ data is uploaded once and then cleared.
 - **Weekmenu tab**: collapsible day sections (Maandag → Zondag + Algemeen), add ingredients with a category badge, autocomplete from history
 - **Boodschappenlijst tab**: items grouped by store section (Groenten, Vlees, Vers/Zuivel, Droge voeding, Schoonmaak & overig), progress bar, deduplication, per-item check + bulk clear
 - **Multi-week**: `‹` / `›` to navigate, `+` to create a new week
+- **Modules**: a bottom bar switches between *Boodschappen* (`/`) and *Baby* (`/baby`)
+- **Baby module**: an editable check-off list per category (add, edit, move, delete points; manage categories; optional date and note per point). It has its own tables (`baby_settings`, `baby_categories`, `baby_items`) and needs the database. A starting list can be imported once through the `BABY_SEED_JSON` variable, so personal content stays out of this repository
 - **Offline-friendly**: works without any backend config via localStorage, with one-shot migration into Postgres on first login
 
 ---
