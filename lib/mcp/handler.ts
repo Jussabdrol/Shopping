@@ -20,7 +20,12 @@ export async function handleMcpRequest(
   request: Request,
   deps: McpDeps = defaultDeps
 ): Promise<Response> {
-  if (!isAuthorized(request.headers.get("authorization"))) {
+  if (
+    !isAuthorized(
+      request.headers.get("authorization"),
+      request.headers.get("x-api-key")
+    )
+  ) {
     // No body, no hint about what was wrong.
     return new Response(null, { status: 401 });
   }

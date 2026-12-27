@@ -174,6 +174,24 @@ describe("toegang", () => {
     await expectBare401(await rpc(initialize, { authorization: "Bearer kort" }));
   });
 
+  it("accepteert de sleutel ook in de header x-api-key, zonder Bearer", async () => {
+    const ok = await rpc(initialize, { "x-api-key": KEY });
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).result.serverInfo.name).toBe("slim-boodschappen");
+
+    await expectBare401(await rpc(initialize, { "x-api-key": `${KEY}x` }));
+    await expectBare401(await rpc(initialize, { "x-api-key": `Bearer ${KEY}` }));
+    await expectBare401(await rpc(initialize, { "x-api-key": "" }));
+    // A wrong key in one header does not block a right key in the other.
+    expect((await rpc(initialize, { authorization: "Bearer fout", "x-api-key": KEY })).status).toBe(200);
+
+    delete process.env.MCP_API_KEY;
+    await expectBare401(await rpc(initialize, { "x-api-key": KEY }));
+    await expectBare401(await rpc(initialize, { "x-api-key": "" }));
+    process.env.MCP_API_KEY = "kort";
+    await expectBare401(await rpc(initialize, { "x-api-key": "kort" }));
+  });
+
   it("geeft ook 401 op andere methodes zonder sleutel", async () => {
     for (const method of ["GET", "DELETE", "PUT", "OPTIONS"]) {
       const response = await handleMcpRequest(

@@ -174,7 +174,8 @@ transaction.
    `MCP_API_KEY`, value the key. Railway redeploys.
 3. In Claude: **Customize → Connectors → Add custom connector**, URL
    `https://<your-domain>/mcp`, and add the request header
-   `Authorization` with value `Bearer <key>`.
+   `x-api-key` with the key as its value (or `Authorization` with value
+   `Bearer <key>`).
 
 Without `MCP_API_KEY` (or with a key shorter than 32 characters) the
 endpoint answers `401` to everything. The key is never logged. To
